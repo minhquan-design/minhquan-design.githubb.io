@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Thông Tin Khách Hàng / Sinh Viên</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter hỗ trợ tiếng Việt đẹp -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f4f6f8;
+            color: #1f2937;
+        }
+
+        /* Phong cách bảng giống Google Sheets */
+        .sheet-table {
+            border-collapse: collapse;
+            width: 100%;
+            min-width: 1100px; /* Đảm bảo các cột không bị bó hẹp trên màn hình nhỏ */
+            background-color: #ffffff;
+        }
+
+        .sheet-table th {
+            background-color: #4AD6E6;
+            color: #000000;
+            font-weight: 700;
+            text-align: center;
+            border: 1px solid #1f2937;
+            padding: 12px 10px;
+            font-size: 13px;
+            letter-spacing: 0.02em;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            user-select: none;
+        }
+
+        .sheet-table td {
+            border: 1px solid #4b5563;
+            padding: 8px 10px;
+            vertical-align: middle;
+            font-size: 13.5px;
+            line-height: 1.45;
+            transition: background-color 0.15s ease;
+        }
+
+        .sheet-table tbody tr:hover td {
+            background-color: #f0f9ff;
+        }
+
+        /* Hiệu ứng khi ô đang được chỉnh sửa trực tiếp */
+        .editable-cell {
+            cursor: text;
+            position: relative;
+        }
+
+        .editable-cell:hover::after {
+            content: "✎";
+            position: absolute;
+            top: 2px;
+            right: 4px;
+            font-size: 10px;
+            color: #6b7280;
+            opacity: 0.6;
+            pointer-events: none;
+        }
+
+        .editable-cell:focus {
+            outline: 2px solid #0284c7;
+            outline-offset: -2px;
+            background-color: #ffffff !important;
+        }
+
+        /* Custom Scrollbar cho bảng */
+        .table-container::-webkit-scrollbar {
+            height: 10px;
+            width: 10px;
+        }
+        .table-container::-webkit-scrollbar-track {
+            background: #e5e7eb;
+            border-radius: 6px;
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #9ca3af;
+            border-radius: 6px;
+        }
+        .table-container::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+
+        /* Tag màu cho cột Tình trạng */
+        .status-select {
+            appearance: none;
+            -webkit-appearance: none;
+            font-weight: 600;
+            font-size: 12.5px;
+            padding: 5px 10px;
+            border-radius: 9999px;
+            border: 1px solid rgba(0, 0, 0, 0.15);
+            cursor: pointer;
+            text-align: center;
+            width: 100%;
+            min-width: 145px;
+            transition: all 0.2s;
+        }
+        .status-select:focus {
+            outline: 2px solid #0284c7;
+            outline-offset: 1px;
+        }
+
+        .status-moi { background-color: #dbeafe; color: #1e40af; }
+        .status-dang-tu-van { background-color: #fef3c7; color: #92400e; }
+        .status-cho-phan-hoi { background-color: #f3e8ff; color: #6b21a8; }
+        .status-da-chot { background-color: #dcfce7; color: #166534; }
+        .status-khong-nhu-cau { background-color: #fee2e2; color: #991b1b; }
+        .status-custom { background-color: #e5e7eb; color: #374151; }
+
+        /* Ẩn các thành phần không cần thiết khi In (Print) */
+        @media print {
+            body {
+                background-color: #ffffff;
+                margin: 0;
+                padding: 0;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .table-container {
+                overflow: visible !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+            .sheet-table {
+                min-width: 100% !important;
+                font-size: 11px !important;
+            }
+            .sheet-table th {
+                background-color: #4AD6E6 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+                position: static;
+            }
+            .sheet-table td {
+                border: 1px solid #000000 !important;
+                padding: 5px 6px !important;
+            }
+            .status-select {
+                border: none !important;
+                background: transparent !important;
+                color: #000000 !important;
+                padding: 0 !important;
+            }
+            .action-col {
+                display: none !important;
+            }
+            .print-header {
+                display: block !important;
+                text-align: center;
+                margin-bottom: 12px;
+            }
+        }
+        .print-header {
+            display: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Tiêu đề chỉ hiện khi In -->
+    <div class="print-header">
+        <h1 class="text-xl font-bold uppercase">Danh Sách Quản Lý Thông Tin Khách Hàng / Sinh Viên</h1>
+        <p id="printDate" class="text-xs text-gray-600 mt-1"></p>
+    </div>
+
+    <!-- Container Chính -->
+    <div class="w-full max-w-[1600px] mx-auto px-3 sm:px-6 py-4 sm:py-6 flex-1 flex flex-col gap-4">
+
+        <!-- Header & Thanh Thống Kê Nhanh (Ẩn khi in) -->
+        <header class="no-print bg-white rounded-xl shadow-sm border border-gray-200 p-4 sm:p-5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold text-gray-900 flex items-center gap-2">
+                        <span class="inline-block w-3.5 h-3.5 rounded-sm bg-[#4AD6E6] border border-gray-800"></span>
+                        Quản Lý Thông Tin Khách Hàng &amp; Sinh Viên
+                    </h1>
+                    <p class="text-xs sm:text-sm text-gray-500 mt-1">
+                        Tự động lưu trên trình duyệt • Nhấp đúp vào ô để sửa trực tiếp • Hỗ trợ xuất/nhập Excel (CSV)
+                    </p>
+                </div>
+
+                <!-- Các nút thao tác dữ liệu -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="openAddModal()" class="inline-flex items-center gap-1.5 bg-[#0ea5e9] hover:bg-[#0284c7] text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-lg shadow-sm transition active:scale-95">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                        Thêm dòng
+                    </button>
+
+                    <button onclick="exportCSV()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs sm:text-sm px-3 py-2 rounded-lg shadow-sm transition active:scale-95" title="Xuất file CSV chuẩn tiếng Việt mở bằng Excel">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        Xuất CSV/Excel
+                    </button>
+
+                    <label class="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 font-medium text-xs sm:text-sm px-3 py-2 rounded-lg shadow-sm cursor-pointer transition active:scale-95" title="Nhập dữ liệu từ file CSV">
+                        <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        Nhập CSV
+                        <input type="file" id="csvInput" accept=".csv" class="hidden" onchange="importCSV(event)">
+                    </label>
+
+                    <!-- Menu Sao lưu JSON -->
+                    <div class="relative inline-block">
+                        <button onclick="toggleBackupMenu()" class="inline-flex items-center gap-1 bg-white hover:bg-gray-50 text-gray-700 border border-gray-300 font-medium text-xs sm:text-sm px-3 py-2 rounded-lg shadow-sm transition">
+                            <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                            Sao lưu
+                            <svg class="w-3.5 h-3.5 ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                        </button>
+                        <div id="backupMenu" class="hidden absolute right-0 mt-1.5 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-30">
+                            <button onclick="exportJSON(); toggleBackupMenu();" class="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+                                💾 Tải bản sao lưu JSON
+                            </button>
+                            <label class="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2 cursor-pointer">
+                                📂 Khôi phục từ JSON
+                                <input type="file" id="jsonInput" accept=".json" class="hidden" onchange="importJSON(event); toggleBackupMenu();">
+                            </label>
+                            <div class="border-t border-gray-100 my-1"></div>
+                            <button onclick="window.print(); toggleBackupMenu();" class="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-gray-700 hover:bg-gray-100 flex items-center gap-2">
+                                🖨️ In bảng (Print)
+                            </button>
+                            <button onclick="confirmClearAll(); toggleBackupMenu();" class="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-red-600 hover:bg-red-50 flex items-center gap-2">
+                                🗑️ Xóa toàn bộ dữ liệu
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thống kê nhanh theo số lượng & tình trạng -->
+            <div id="statsContainer" class="mt-4 pt-3 border-t border-gray-100 flex flex-wrap gap-2 text-xs sm:text-sm">
+                <!-- Sẽ được render bằng JS -->
+            </div>
+        </header>
+
+        <!-- Thanh Tìm Kiếm & Bộ Lọc (Ẩn khi in) -->
+        <section class="no-print bg-white rounded-xl shadow-sm border border-gray-200 p-3 sm:p-4 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <div class="relative flex-1 max-w-xl">
+                <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                <input type="text" id="searchInput" oninput="renderTable()" placeholder="Tìm nhanh theo họ tên, SĐT/Zalo, trường, ngành học, thông tin KH..." class="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4AD6E6] focus:border-[#0284c7]">
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-2">
+                <label for="statusFilter" class="text-xs sm:text-sm font-medium text-gray-600">Lọc tình trạng:</label>
+                <select id="statusFilter" onchange="renderTable()" class="text-xs sm:text-sm border border-gray-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-[#4AD6E6]">
+                    <option value="ALL">Tất cả tình trạng</option>
+                    <option value="Mới tiếp nhận">Mới tiếp nhận</option>
+                    <option value="Đang tư vấn">Đang tư vấn</option>
+                    <option value="Chờ phản hồi">Chờ phản hồi</option>
+                    <option value="Đã chốt">Đã chốt</option>
+                    <option value="Không có nhu cầu">Không có nhu cầu</option>
+                    <option value="CUSTOM">Khác (tùy chỉnh)</option>
+                </select>
+                <button onclick="resetFilters()" class="text-xs sm:text-sm text-gray-500 hover:text-gray-800 px-2 py-1.5 rounded hover:bg-gray-100 transition">Đặt lại</button>
+            </div>
+        </section>
+
+        <!-- Khu vực Bảng Dữ Liệu (Google Sheets Style) -->
+        <main class="bg-white rounded-xl shadow-sm border border-gray-300 overflow-hidden flex flex-col">
+            <div class="table-container overflow-x-auto max-h-[70vh]">
+                <table class="sheet-table" id="dataTable">
+                    <thead>
+                        <tr>
+                            <th style="width: 55px;">STT</th>
+                            <th style="width: 190px;">HỌ VÀ TÊN</th>
+                            <th style="width: 95px;">NĂM SINH</th>
+                            <th style="width: 150px;">NGÀNH HỌC</th>
+                            <th style="width: 160px;">TRƯỜNG</th>
+                            <th style="min-width: 240px;">THÔNG TIN KH</th>
+                            <th style="min-width: 220px;">LIÊN HỆ</th>
+                            <th style="width: 165px;">TÌNH TRẠNG</th>
+                            <th class="action-col no-print" style="width: 65px;">XÓA</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <!-- Dữ liệu sẽ được render tại đây -->
+                    </tbody>
+                </table>
+            </div>
+            <!-- Trạng thái khi không có dữ liệu -->
+            <div id="emptyState" class="hidden py-12 text-center text-gray-500 text-sm">
+                Không tìm thấy dòng dữ liệu nào phù hợp. Hãy thử đổi từ khóa tìm kiếm hoặc bấm <strong>"Thêm dòng"</strong>.
+            </div>
+        </main>
+
+        <!-- Footer nhỏ -->
+        <footer class="no-print text-center text-xs text-gray-400 pb-2">
+            Dữ liệu được lưu cục bộ trong trình duyệt (localStorage). Khuyến nghị bấm <strong>Xuất CSV/Excel</strong> hoặc <strong>Tải bản sao lưu JSON</strong> định kỳ.
+        </footer>
+    </div>
+
+    <!-- Modal Thêm / Sửa Nhanh Dòng -->
+    <div id="addModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 no-print">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden border border-gray-200 animate-[fadeIn_0.15s_ease-out]">
+            <div class="bg-[#4AD6E6] px-5 py-3.5 border-b border-gray-800 flex items-center justify-between">
+                <h2 class="text-base sm:text-lg font-bold text-black">Thêm Khách Hàng / Sinh Viên Mới</h2>
+                <button onclick="closeAddModal()" class="text-black/70 hover:text-black text-xl font-bold leading-none px-1">&times;</button>
+            </div>
+            <form id="addForm" onsubmit="handleAddSubmit(event)" class="p-4 sm:p-5 space-y-3.5 max-h-[80vh] overflow-y-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Họ và tên <span class="text-red-500">*</span></label>
+                        <input type="text" id="f_name" required placeholder="VD: Nguyễn Văn An" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#4AD6E6] focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Năm sinh</label>
+                        <input type="text" id="f_birthYear" placeholder="VD: 2004" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#4AD6E6] focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Ngành học</label>
+                        <input type="text" id="f_major" placeholder="VD: Công nghệ thông tin" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#4AD6E6] focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Trường</label>
+                        <input type="text" id="f_school" placeholder="VD: ĐH Bách Khoa Hà Nội" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#4AD6E6] focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">Thông tin KH (hỗ trợ nhiều dòng)</label>
+                    <textarea id="f_info" rows="3" placeholder="Nhu cầu, ghi chú tư vấn, thời gian rảnh..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#4AD6E6] focus:outline-none"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Liên hệ (SĐT / Email / Zalo / FB)</label>
+                        <textarea id="f_contact" rows="2" placeholder="SĐT: 09xx...&#10;Zalo/FB: ..." class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#4AD6E6] focus:outline-none"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">Tình trạng</label>
+                        <select id="f_status" onchange="toggleCustomStatusInput()" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#4AD6E6] focus:outline-none bg-white">
+                            <option value="Mới tiếp nhận">Mới tiếp nhận</option>
+                            <option value="Đang tư vấn">Đang tư vấn</option>
+                            <option value="Chờ phản hồi">Chờ phản hồi</option>
+                            <option value="Đã chốt">Đã chốt</option>
+                            <option value="Không có nhu cầu">Không có nhu cầu</option>
+                            <option value="__CUSTOM__">Nhập tùy chỉnh...</option>
+                        </select>
+                        <input type="text" id="f_customStatus" placeholder="Nhập tình trạng khác..." class="hidden mt-2 w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-[#4AD6E6] focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-gray-100 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeAddModal()" class="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition">Hủy</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold text-white bg-[#0ea5e9] hover:bg-[#0284c7] rounded-lg shadow-sm transition">Lưu vào bảng</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Xác Nhận Tùy Chỉnh (Thay thế confirm() của trình duyệt) -->
+    <div id="confirmModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-xl shadow-xl w-full max-w-sm p-5 border border-gray-200">
+            <h3 id="confirmTitle" class="text-base font-bold text-gray-900">Xác nhận</h3>
+            <p id="confirmMessage" class="text-sm text-gray-600 mt-2"></p>
+            <div class="mt-5 flex justify-end gap-2">
+                <button onclick="closeConfirmModal()" class="px-3.5 py-1.5 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition">Hủy</button>
+                <button id="confirmOkBtn" class="px-4 py-1.5 text-sm font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg transition">Đồng ý</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Thông báo nhanh (Toast) -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-gray-900 text-white text-sm px-4 py-2.5 rounded-lg shadow-lg transition-opacity duration-200 no-print"></div>
+
+    <script>
+        // Khóa lưu trữ trong localStorage
+        const STORAGE_KEY = 'crm_student_sheet_v1';
+
+        // Danh sách tình trạng chuẩn
+        const STANDARD_STATUSES = [
+            'Mới tiếp nhận',
+            'Đang tư vấn',
+            'Chờ phản hồi',
+            'Đã chốt',
+            'Không có nhu cầu'
+        ];
+
+        // Dữ liệu mẫu ban đầu khi người dùng mới mở trang lần đầu
+        const DEFAULT_DATA = [
+            {
+                id: 'row-1',
+                name: 'Nguyễn Minh Anh',
+                birthYear: '2004',
+                major: 'Công nghệ thông tin',
+                school: 'ĐH Bách Khoa Hà Nội',
+                info: 'Quan tâm khóa học lập trình Web Fullstack.\nCần lịch học buổi tối T2-T4-T6.',
+                contact: 'SĐT/Zalo: 0912 345 678\nEmail: minhanh.bk@gmail.com',
+                status: 'Đang tư vấn'
+            },
+            {
+                id: 'row-2',
+                name: 'Trần Quốc Bảo',
+                birthYear: '2003',
+                major: 'Quản trị kinh doanh',
+                school: 'ĐH Kinh tế Quốc dân',
+                info: 'Đã gửi học phí ưu đãi sinh viên.\nHẹn cuối tuần trao đổi với gia đình.',
+                contact: 'SĐT: 0987 654 321\nFB: fb.com/quocbao.neu',
+                status: 'Chờ phản hồi'
+            },
+            {
+                id: 'row-3',
+                name: 'Lê Thu Hà',
+                birthYear: '2005',
+                major: 'Ngôn ngữ Anh',
+                school: 'ĐH Ngoại ngữ - ĐHQGHN',
+                info: 'Đã đăng ký và hoàn tất học phí.\nBắt đầu nhập học ngày 05 tháng tới.',
+                contact: 'SĐT/Zalo: 0904 112 233\nEmail: thuha.ulis@gmail.com',
+                status: 'Đã chốt'
+            }
+        ];
+
+        // Biến lưu toàn bộ dữ liệu hiện tại
+        let records = [];
+
+        // Biến callback cho modal xác nhận
+        let confirmCallback = null;
+
+        /**
+         * Khởi chạy ứng dụng khi tải trang
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            renderTable();
+            updatePrintDate();
+
+            // Đóng menu sao lưu khi click ra ngoài
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('backupMenu');
+                if (!menu.classList.contains('hidden') && !e.target.closest('.relative')) {
+                    menu.classList.add('hidden');
+                }
+            });
+        });
+
+        function updatePrintDate() {
+            const now = new Date();
+            document.getElementById('printDate').textContent = 
+                `Ngày in: ${now.toLocaleDateString('vi-VN')} - ${now.toLocaleTimeString('vi-VN', {hour: '2-digit', minute:'2-digit'})}`;
+        }
+
+        /**
+         * Tải dữ liệu từ localStorage
+         */
+        function loadData() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    records = Array.isArray(parsed) ? parsed : [...DEFAULT_DATA];
+                } else {
+                    records = [...DEFAULT_DATA];
+                    saveData();
+                }
+            } catch (err) {
+                console.error('Lỗi đọc localStorage:', err);
+                records = [...DEFAULT_DATA];
+            }
+        }
+
+        /**
+         * Lưu dữ liệu vào localStorage
+         */
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            } catch (err) {
+                showToast('Lỗi: Không thể lưu dữ liệu vào trình duyệt!');
+            }
+        }
+
+        /**
+         * Tạo class CSS màu theo tình trạng
+         */
+        function getStatusClass(status) {
+            switch (status) {
+                case 'Mới tiếp nhận': return 'status-moi';
+                case 'Đang tư vấn': return 'status-dang-tu-van';
+                case 'Chờ phản hồi': return 'status-cho-phan-hoi';
+                case 'Đã chốt': return 'status-da-chot';
+                case 'Không có nhu cầu': return 'status-khong-nhu-cau';
+                default: return 'status-custom';
+            }
+        }
+
+        /**
+         * Hiển thị thông báo nhanh (Toast)
+         */
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.classList.add('hidden'), 200);
+            }, 2500);
+        }
+
+        /**
+         * Mở modal xác nhận (thay thế confirm() bị cấm)
+         */
+        function showConfirm(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+            
+            document.getElementById('confirmOkBtn').onclick = () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirmModal();
+            };
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        /**
+         * Escape HTML để tránh XSS khi hiển thị nội dung người dùng
+         */
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        /**
+         * Render thanh thống kê nhanh số lượng
+         */
+        function renderStats() {
+            const container = document.getElementById('statsContainer');
+            const total = records.length;
+            const counts = {};
+            STANDARD_STATUSES.forEach(s => counts[s] = 0);
+            let customCount = 0;
+
+            records.forEach(r => {
+                if (STANDARD_STATUSES.includes(r.status)) {
+                    counts[r.status]++;
+                } else {
+                    customCount++;
+                }
+            });
+
+            let html = `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-gray-100 border border-gray-300 font-bold text-gray-800">
+                    Tổng số: ${total}
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-50 text-blue-800 border border-blue-200 font-medium">
+                    Mới tiếp nhận: <strong>${counts['Mới tiếp nhận']}</strong>
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-medium">
+                    Đang tư vấn: <strong>${counts['Đang tư vấn']}</strong>
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-medium">
+                    Chờ phản hồi: <strong>${counts['Chờ phản hồi']}</strong>
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-green-50 text-green-800 border border-green-200 font-medium">
+                    Đã chốt: <strong>${counts['Đã chốt']}</strong>
+                </span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-red-50 text-red-800 border border-red-200 font-medium">
+                    Không có nhu cầu: <strong>${counts['Không có nhu cầu']}</strong>
+                </span>
+            `;
+
+            if (customCount > 0) {
+                html += `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-gray-100 text-gray-700 border border-gray-300 font-medium">
+                        Khác: <strong>${customCount}</strong>
+                    </span>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        /**
+         * Lọc và hiển thị bảng dữ liệu
+         */
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            const emptyState = document.getElementById('emptyState');
+            const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            const filtered = records.filter(row => {
+                // Lọc theo tình trạng
+                if (statusFilter === 'CUSTOM') {
+                    if (STANDARD_STATUSES.includes(row.status)) return false;
+                } else if (statusFilter !== 'ALL' && row.status !== statusFilter) {
+                    return false;
+                }
+
+                // Lọc theo từ khóa tìm kiếm
+                if (keyword) {
+                    const haystack = [
+                        row.name, row.birthYear, row.major, row.school,
+                        row.info, row.contact, row.status
+                    ].join(' ').toLowerCase();
+                    if (!haystack.includes(keyword)) return false;
+                }
+                return true;
+            });
+
+            renderStats();
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map((row, idx) => {
+                const isCustomStatus = !STANDARD_STATUSES.includes(row.status);
+                const statusClass = getStatusClass(row.status);
+
+                // Tạo các option cho select tình trạng
+                let statusOptions = STANDARD_STATUSES.map(st => 
+                    `<option value="${escapeHtml(st)}" ${row.status === st ? 'selected' : ''}>${escapeHtml(st)}</option>`
+                ).join('');
+                if (isCustomStatus) {
+                    statusOptions += `<option value="${escapeHtml(row.status)}" selected>${escapeHtml(row.status)}</option>`;
+                }
+                statusOptions += `<option value="__CUSTOM__">✎ Nhập tùy chỉnh...</option>`;
+
+                return `
+                    <tr data-id="${escapeHtml(row.id)}">
+                        <td class="text-center font-semibold bg-gray-50/70">${idx + 1}</td>
+                        <td class="editable-cell font-medium" contenteditable="true" onblur="updateCell('${row.id}', 'name', this.innerText)">${escapeHtml(row.name)}</td>
+                        <td class="editable-cell text-center" contenteditable="true" onblur="updateCell('${row.id}', 'birthYear', this.innerText)">${escapeHtml(row.birthYear)}</td>
+                        <td class="editable-cell" contenteditable="true" onblur="updateCell('${row.id}', 'major', this.innerText)">${escapeHtml(row.major)}</td>
+                        <td class="editable-cell" contenteditable="true" onblur="updateCell('${row.id}', 'school', this.innerText)">${escapeHtml(row.school)}</td>
+                        <td class="editable-cell whitespace-pre-wrap" contenteditable="true" onblur="updateCell('${row.id}', 'info', this.innerText)">${escapeHtml(row.info)}</td>
+                        <td class="editable-cell whitespace-pre-wrap" contenteditable="true" onblur="updateCell('${row.id}', 'contact', this.innerText)">${escapeHtml(row.contact)}</td>
+                        <td class="text-center">
+                            <select class="status-select ${statusClass}" onchange="handleStatusChange('${row.id}', this)">
+                                ${statusOptions}
+                            </select>
+                        </td>
+                        <td class="action-col no-print text-center">
+                            <button onclick="deleteRow('${row.id}')" class="inline-flex items-center justify-center p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md transition" title="Xóa dòng này">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Cập nhật giá trị khi sửa trực tiếp trên ô (inline edit)
+         */
+        function updateCell(id, field, newValue) {
+            const idx = records.findIndex(r => r.id === id);
+            if (idx === -1) return;
+            const trimmed = newValue.replace(/\u00a0/g, ' ').trim();
+            if (records[idx][field] !== trimmed) {
+                records[idx][field] = trimmed;
+                saveData();
+                showToast('Đã tự động lưu thay đổi');
+            }
+        }
+
+        /**
+         * Xử lý thay đổi tình trạng trong bảng
+         */
+        function handleStatusChange(id, selectEl) {
+            const val = selectEl.value;
+            const idx = records.findIndex(r => r.id === id);
+            if (idx === -1) return;
+
+            if (val === '__CUSTOM__') {
+                // Mở hộp thoại nhập tình trạng tùy chỉnh bằng prompt trong UI (hoặc modal nhỏ)
+                const oldVal = records[idx].status;
+                const customInput = window.prompt('Nhập tình trạng tùy chỉnh:', '');
+                if (customInput && customInput.trim()) {
+                    records[idx].status = customInput.trim();
+                    saveData();
+                    renderTable();
+                    showToast('Đã cập nhật tình trạng');
+                } else {
+                    selectEl.value = oldVal;
+                }
+            } else {
+                records[idx].status = val;
+                saveData();
+                renderTable();
+                showToast('Đã cập nhật tình trạng');
+            }
+        }
+
+        /**
+         * Xóa 1 dòng (có xác nhận)
+         */
+        function deleteRow(id) {
+            const row = records.find(r => r.id === id);
+            if (!row) return;
+            showConfirm(
+                'Xóa dòng dữ liệu',
+                `Bạn có chắc muốn xóa "${row.name || 'dòng này'}" khỏi bảng?`,
+                () => {
+                    records = records.filter(r => r.id !== id);
+                    saveData();
+                    renderTable();
+                    showToast('Đã xóa dòng');
+                }
+            );
+        }
+
+        /**
+         * Xóa toàn bộ bảng (có xác nhận)
+         */
+        function confirmClearAll() {
+            if (records.length === 0) {
+                showToast('Bảng hiện đang trống!');
+                return;
+            }
+            showConfirm(
+                'Xóa toàn bộ dữ liệu',
+                `Cảnh báo: Bạn sắp xóa tất cả ${records.length} dòng. Hành động này không thể hoàn tác!`,
+                () => {
+                    records = [];
+                    saveData();
+                    renderTable();
+                    showToast('Đã xóa toàn bộ dữ liệu');
+                }
+            );
+        }
+
+        /**
+         * Đặt lại bộ lọc tìm kiếm
+         */
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('statusFilter').value = 'ALL';
+            renderTable();
+        }
+
+        /**
+         * Điều khiển Modal Thêm mới
+         */
+        function openAddModal() {
+            document.getElementById('addForm').reset();
+            document.getElementById('f_customStatus').classList.add('hidden');
+            document.getElementById('addModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('f_name').focus(), 100);
+        }
+
+        function closeAddModal() {
+            document.getElementById('addModal').classList.add('hidden');
+        }
+
+        function toggleCustomStatusInput() {
+            const select = document.getElementById('f_status');
+            const customInput = document.getElementById('f_customStatus');
+            if (select.value === '__CUSTOM__') {
+                customInput.classList.remove('hidden');
+                customInput.focus();
+            } else {
+                customInput.classList.add('hidden');
+            }
+        }
+
+        function handleAddSubmit(e) {
+            e.preventDefault();
+            const statusSelect = document.getElementById('f_status').value;
+            let finalStatus = statusSelect;
+            if (statusSelect === '__CUSTOM__') {
+                const customVal = document.getElementById('f_customStatus').value.trim();
+                finalStatus = customVal || 'Khác';
+            }
+
+            const newRecord = {
+                id: 'row-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                name: document.getElementById('f_name').value.trim(),
+                birthYear: document.getElementById('f_birthYear').value.trim(),
+                major: document.getElementById('f_major').value.trim(),
+                school: document.getElementById('f_school').value.trim(),
+                info: document.getElementById('f_info').value.trim(),
+                contact: document.getElementById('f_contact').value.trim(),
+                status: finalStatus
+            };
+
+            records.push(newRecord);
+            saveData();
+            closeAddModal();
+            renderTable();
+            showToast('Đã thêm dòng mới thành công');
+        }
+
+        function toggleBackupMenu() {
+            document.getElementById('backupMenu').classList.toggle('hidden');
+        }
+
+        /**
+         * Xuất CSV có UTF-8 BOM để mở đúng tiếng Việt trong Microsoft Excel
+         */
+        function exportCSV() {
+            if (records.length === 0) {
+                showToast('Không có dữ liệu để xuất!');
+                return;
+            }
+            const headers = ['STT', 'HỌ VÀ TÊN', 'NĂM SINH', 'NGÀNH HỌC', 'TRƯỜNG', 'THÔNG TIN KH', 'LIÊN HỆ', 'TÌNH TRẠNG'];
+            
+            const escapeCSV = (val) => {
+                const str = String(val ?? '').replace(/"/g, '""');
+                return `"${str}"`;
+            };
+
+            const rows = records.map((r, idx) => [
+                idx + 1,
+                escapeCSV(r.name),
+                escapeCSV(r.birthYear),
+                escapeCSV(r.major),
+                escapeCSV(r.school),
+                escapeCSV(r.info),
+                escapeCSV(r.contact),
+                escapeCSV(r.status)
+            ].join(','));
+
+            // Thêm '\uFEFF' (UTF-8 BOM) ở đầu file để Excel hiển thị đúng dấu tiếng Việt
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `quan-ly-khach-hang-${dateStr}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đã xuất file CSV thành công');
+        }
+
+        /**
+         * Nhập CSV (hỗ trợ ô có dấu phẩy và xuống dòng bên trong dấu ngoặc kép)
+         */
+        function parseCSV(text) {
+            const rows = [];
+            let row = [];
+            let cell = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < text.length; i++) {
+                const char = text[i];
+                const nextChar = text[i + 1];
+
+                if (inQuotes) {
+                    if (char === '"' && nextChar === '"') {
+                        cell += '"';
+                        i++;
+                    } else if (char === '"') {
+                        inQuotes = false;
+                    } else {
+                        cell += char;
+                    }
+                } else {
+                    if (char === '"') {
+                        inQuotes = true;
+                    } else if (char === ',') {
+                        row.push(cell);
+                        cell = '';
+                    } else if (char === '\r' && nextChar === '\n') {
+                        row.push(cell);
+                        rows.push(row);
+                        row = [];
+                        cell = '';
+                        i++;
+                    } else if (char === '\n' || char === '\r') {
+                        row.push(cell);
+                        rows.push(row);
+                        row = [];
+                        cell = '';
+                    } else {
+                        cell += char;
+                    }
+                }
+            }
+            if (cell.length > 0 || row.length > 0) {
+                row.push(cell);
+                rows.push(row);
+            }
+            return rows;
+        }
+
+        function importCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    let content = e.target.result;
+                    // Xóa ký tự BOM nếu có
+                    if (content.charCodeAt(0) === 0xFEFF) content = content.slice(1);
+                    const parsedRows = parseCSV(content);
+                    
+                    if (parsedRows.length < 2) {
+                        showToast('File CSV không có dữ liệu hợp lệ!');
+                        return;
+                    }
+
+                    // Bỏ qua dòng header đầu tiên
+                    const dataRows = parsedRows.slice(1).filter(r => r.some(c => c.trim() !== ''));
+                    const imported = dataRows.map((cols, i) => ({
+                        id: 'row-imp-' + Date.now() + '-' + i,
+                        name: (cols[1] || '').trim(),
+                        birthYear: (cols[2] || '').trim(),
+                        major: (cols[3] || '').trim(),
+                        school: (cols[4] || '').trim(),
+                        info: (cols[5] || '').trim(),
+                        contact: (cols[6] || '').trim(),
+                        status: (cols[7] || 'Mới tiếp nhận').trim()
+                    }));
+
+                    records = [...records, ...imported];
+                    saveData();
+                    renderTable();
+                    showToast(`Đã nhập thêm ${imported.length} dòng từ CSV`);
+                } catch (err) {
+                    console.error(err);
+                    showToast('Lỗi khi đọc file CSV!');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        /**
+         * Sao lưu dữ liệu ra file JSON
+         */
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `backup-khach-hang-${dateStr}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Đã tải bản sao lưu JSON');
+        }
+
+        /**
+         * Khôi phục dữ liệu từ file JSON
+         */
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (!Array.isArray(data)) throw new Error('Sai định dạng JSON');
+                    records = data;
+                    saveData();
+                    renderTable();
+                    showToast(`Đã khôi phục ${records.length} dòng từ JSON`);
+                } catch (err) {
+                    showToast('File JSON không hợp lệ!');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+    </script>
+</body>
+</html>
